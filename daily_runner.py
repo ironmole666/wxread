@@ -8,6 +8,7 @@ import smtplib
 import ssl
 import subprocess
 import sys
+import urllib.request
 from datetime import datetime
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
@@ -70,7 +71,53 @@ def send_mail(settings, subject, body):
             raise RuntimeError('SMTP recipient rejected')
 
 
+def migration_ready():
+    path = HOME / 'migration.json'
+    migration = load(path)
+    if not migration or migration.get('resolved'):
+        return True
+    handle = lock('migration.lock')
+    if handle is None:
+        return False
+    with handle:
+        migration = load(path)
+        if migration.get('resolved'):
+            return True
+        current = now()
+        if current.timestamp() - migration.get('checked_at', 0) < 300:
+            return False
+        migration['checked_at'] = current.timestamp()
+        save(path, migration)
+        run_id = int(migration['run_id'])
+        request = urllib.request.Request(
+            f'https://api.github.com/repos/ironmole666/wxread/actions/runs/{run_id}/jobs?per_page=100',
+            headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'wxread-vps'})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            jobs = json.load(response)['jobs']
+        for job in jobs:
+            for step in job.get('steps', []):
+                if step['name'] != 'Run deployment script' or step.get('conclusion') != 'success':
+                    continue
+                completed = datetime.fromisoformat(step['completed_at'].replace('Z', '+00:00')).astimezone(ZONE)
+                day = completed.date().isoformat()
+                success = HOME / f'success-{day}.json'
+                if not success.exists():
+                    save(success, {'date': day, 'completed_at': completed.isoformat(),
+                                   'read_num': migration.get('read_num', 120),
+                                   'source': f'GitHub migration run {run_id}'})
+                migration['resolved'] = True
+            if job['name'] == 'deploy' and job['status'] == 'completed':
+                migration['resolved'] = True
+        save(path, migration)
+        return migration.get('resolved', False)
+
+
 def notify(test=False):
+    if not test:
+        try:
+            migration_ready()
+        except Exception as error:
+            logging.error('Legacy run synchronization failed (%s)', type(error).__name__)
     handle = lock('mail.lock')
     if handle is None:
         return
@@ -117,6 +164,9 @@ def notify(test=False):
 
 
 def read():
+    if not migration_ready():
+        logging.info('Legacy GitHub reading still active; defer VPS reading')
+        return
     handle = lock('reading.lock')
     if handle is None:
         logging.info('Reading already running; skip')
