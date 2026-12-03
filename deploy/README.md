@@ -18,6 +18,9 @@
   可在 SSH 终端运行 `~/wxread/.venv/bin/python ~/wxread/deploy/configure_mail.py`
   隐藏输入授权码并发送测试邮件。
 - `enabled`：配置验证并完成旧调度切换后，创建此空文件才允许阅读。
+- `migration.json`：可选的一次性交接记录，含 `run_id`；交接任务未结束时
+  不启动 VPS 阅读，读取公开 GitHub job/step 成功时间导入当日成功记录。
+  API 不可用时延后阅读，不盲目重复执行；每五分钟最多核对一次。
 - `success-YYYY-MM-DD.json`：完成时按北京时间日期记成功，含邮件状态。
 - `alert-YYYY-MM-DD.json`：19:00 后首次检查无成功时建立，含邮件状态。
 - `reading-*.log`：私密日志，启动任务时清理超过 14 天的旧日志。
