@@ -1,5 +1,6 @@
 [Unit]
 Description=WeRead success mail and 19:00 missing-success alert
+ConditionPathExists=%h/.local/share/wxread/smtp.json
 
 [Service]
 Type=oneshot
