@@ -1,0 +1,31 @@
+name: VPS encrypted credential bootstrap
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-22.04
+    environment: AutoRead
+    steps:
+      - name: Encrypt reading configuration for the VPS
+        env:
+          VPS_CERT: ${{ vars.WXREAD_MIGRATION_CERT }}
+          WXREAD_CURL_BASH: ${{ secrets.WXREAD_CURL_BASH }}
+          READ_NUM: ${{ vars.READ_NUM }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$VPS_CERT"
+          test -n "$WXREAD_CURL_BASH"
+          printf '%s' "$VPS_CERT" > "$RUNNER_TEMP/vps-cert.pem"
+          python3 -c 'import json,os; print(json.dumps({"WXREAD_CURL_BASH":os.environ["WXREAD_CURL_BASH"],"READ_NUM":os.environ.get("READ_NUM") or "120"}))' | openssl cms -encrypt -binary -aes256 -outform DER -out "$RUNNER_TEMP/reading.enc" "$RUNNER_TEMP/vps-cert.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vps-encrypted-reading
+          path: ${{ runner.temp }}/reading.enc
+          retention-days: 1

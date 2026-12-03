@@ -20,6 +20,7 @@ on:
 
 jobs:
   deploy:
+    if: ${{ vars.EXECUTION_BACKEND != 'vps' || (github.event_name == 'workflow_dispatch' && inputs.force == true) }}
     runs-on: ubuntu-22.04
     environment: AutoRead  # 指定环境
     permissions:

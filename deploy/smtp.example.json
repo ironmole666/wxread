@@ -1,0 +1,8 @@
+{
+  "host": "smtp.qq.com",
+  "port": 465,
+  "security": "ssl",
+  "from": "YOUR_SENDER@qq.com",
+  "username": "YOUR_SENDER@qq.com",
+  "password": "YOUR_SMTP_AUTHORIZATION_CODE"
+}
